@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Roughly Teal</title>
+<meta name="description" content="A colour-describing party game for one to eight players, on one screen or on separate phones.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chango&family=Figtree:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#161616);--ink:light-dark(#161616,#f6f6f6);--soft:light-dark(#efefef,#2a2a2a);--mid:light-dark(#5c5c5c,#b5b5b5)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Chango,"Arial Black",sans-serif;font-weight:400;line-height:1.08;margin:0;text-wrap:balance}
+h2{font-size:clamp(26px,4vw,38px)}h2:focus{outline:0}p{margin:0;max-width:52ch}
+button,input{font:inherit;color:inherit}
+button{min-height:46px;padding:9px 20px;border:2px solid var(--ink);border-radius:99px;background:none;font-weight:800;cursor:pointer}
+button.go{background:var(--ink);color:var(--bg)}button:disabled{opacity:.35;cursor:default}
+:focus-visible{outline:3px solid #e8207c;outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px max(4vw,16px) 0;max-width:1240px;margin:auto}
+h1{font-size:clamp(24px,4vw,34px)}
+main{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(16px,3vw,48px);align-items:center;max-width:1240px;margin:auto;padding:8px max(4vw,16px) 32px}
+#board{position:relative;width:100%;max-width:min(680px,84vh);aspect-ratio:1;margin:auto;touch-action:none;border-radius:32px}
+#board.live{cursor:crosshair}
+#board svg{position:absolute;inset:0;width:100%;height:100%}
+#cells polygon{transform-box:fill-box;transform-origin:center;transition:transform .45s;stroke:light-dark(#0002,#fff2);stroke-width:.15}
+#pins{pointer-events:none;overflow:visible}
+#pins text{font:800 2.9px Figtree,sans-serif;text-anchor:middle;dominant-baseline:central}
+#panel{display:grid;gap:16px;align-content:center;justify-items:start}
+@media(max-width:640px){main{grid-template-columns:minmax(0,1fr)}#board{max-width:min(100%,56vh)}}
+</style>
+<header><h1>Roughly Teal</h1><button id="quit" hidden>Quit game</button></header>
+<p id="net" class="small" role="status" hidden></p>
+<main>
+<div id="board" tabindex="-1" aria-label="Honeycomb of 547 colours. Going round changes the hue; the middle is pale and the edge is dark."><svg id="cells" viewBox="0 0 100 100"></svg><svg id="pins" viewBox="0 0 100 100"></svg></div>
+<style>
+.names{display:grid;gap:8px;width:100%}.names div{display:flex;gap:8px}
+input[type=text]{width:100%;height:48px;padding:0 16px;border:2px solid var(--ink);border-radius:14px;background:var(--bg);font-size:17px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.pick button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.x{padding:0;width:48px;flex:none}
+.clue{font-size:clamp(22px,3vw,30px);font-weight:800;line-height:1.2;overflow-wrap:anywhere}
+.sw{width:120px;height:136px;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}.sw.mini{width:42px;height:48px}
+.small{color:var(--mid);font-size:15px}.err{font-weight:800;min-height:1.5em}.code{font-size:clamp(44px,8vw,68px);font-weight:800;line-height:1;letter-spacing:.08em}#code{text-transform:uppercase;max-width:150px}#net{padding:6px max(4vw,16px) 0;max-width:1240px;margin:auto}
+ol{list-style:none;margin:0;padding:0;width:100%}
+li{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center;padding:8px 0;border-top:2px solid var(--soft)}
+li i{height:46px;width:40px;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}li b{font-size:20px;font-variant-numeric:tabular-nums}li span{overflow-wrap:anywhere}
+.modes{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr));gap:8px;width:100%}
+.modes button{display:grid;grid-template-columns:30px minmax(0,1fr);gap:0 10px;align-items:center;text-align:start;border-radius:18px;padding:10px 12px;line-height:1.25}
+.modes button:hover{background:var(--soft)}.modes i,.style i{width:30px;height:34px;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
+.modes small{display:block;font-size:14px;font-weight:400;color:var(--mid);margin-top:2px}
+.style{display:grid;grid-template-columns:30px minmax(0,1fr);gap:12px;align-items:center;background:var(--soft);border-radius:18px;padding:12px 14px;width:100%}
+select{font:inherit;font-weight:800;color:inherit;background:var(--bg);border:2px solid var(--ink);border-radius:14px;min-height:46px;padding:0 12px;max-width:100%}
+main.home{align-items:start}
+@media(max-width:640px){main.home #board{max-width:min(100%,30vh)}}
+</style>
+<section id="panel" aria-live="polite"></section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js" integrity="sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pYnKlTR" crossorigin="anonymous"></script>
+<script>
+// Online rooms: phones connect directly to the host's phone (WebRTC, through PeerJS).
+// The host passes everyone's state round; PeerJS's free public server only introduces the phones.
+const rooms={join:(name,host)=>new Promise((ok,no)=>{
+ const id='roughly-teal-'+name,links=new Map(),others=new Map();
+ let me={},peer,up=null,on=false,over=false,opened=false,last=0,hs=[],cs=[],busy=false;
+ const list=()=>[{peer:'me',presence:me},...[...others].map(([p,x])=>({peer:p,presence:x}))];
+ const fire=()=>hs.forEach(h=>h({peers:list()}));
+ const state=v=>{if(v!==on){on=v;cs.forEach(h=>h(v))}};
+ const tell=(c,d)=>{try{if(c?.open)c.send(d)}catch{}};
+ const share=()=>{if(host)for(const[k,c]of links)tell(c,[['host',me],...[...others].filter(([p])=>p!==k)]);else tell(up,me)};
+ const obj=x=>x&&typeof x==='object'&&!Array.isArray(x);
+ const dial=()=>{if(over||busy||!peer.open||up?.open)return;busy=true;const c=peer.connect(id,{reliable:true});up=c;
+  const free=setTimeout(()=>{if(up===c&&!c.open){busy=false;c.close()}},8000);
+  c.on('open',()=>{clearTimeout(free);busy=false;last=Date.now();state(true);tell(c,me)});
+  c.on('data',d=>{if(up!==c||!Array.isArray(d))return;last=Date.now();others.clear();d.slice(0,20).forEach(e=>{if(Array.isArray(e)&&obj(e[1]))others.set(String(e[0]),e[1])});fire()});
+  c.on('close',()=>{if(up!==c)return;clearTimeout(free);up=null;busy=false;others.clear();state(false);fire()})};
+ const api={peers:list,connected:()=>on,
+  presence:async p=>{me=JSON.parse(JSON.stringify({...me,...p}));share();setTimeout(fire)},
+  onPeers:h=>{hs.push(h);setTimeout(h);return()=>{hs=hs.filter(x=>x!==h)}},
+  onConnection:h=>{cs.push(h);setTimeout(()=>h(on));return()=>{cs=cs.filter(x=>x!==h)}},
+  leave:async()=>{over=true;clearInterval(beat);peer.destroy()}};
+ const beat=setInterval(()=>{if(peer?.disconnected&&!peer.destroyed)try{peer.reconnect()}catch{}
+  if(host)share();else if(up?.open&&Date.now()-last>14000)up.close();else dial()},3000);
+ const stop=e=>{if(opened||over)return;over=true;clearInterval(beat);peer?.destroy();no(e)};
+ const open=n=>{const p=peer=host?new Peer(id,window.PEER_OPTIONS||{}):new Peer(window.PEER_OPTIONS||{});
+  p.on('open',()=>{if(host)state(true);else dial();if(!opened){opened=true;ok(api)}});
+  p.on('connection',c=>{if(!host||links.size>=16)return c.close();
+   c.on('open',()=>{links.set(c.peer,c);share()});
+   c.on('data',d=>{if(links.get(c.peer)!==c||!obj(d)||JSON.stringify(d).length>4096)return;const{h,...x}=d;others.set(c.peer,x);share();fire()});
+   c.on('close',()=>{if(links.get(c.peer)!==c)return;links.delete(c.peer);others.delete(c.peer);share();fire()})});
+  // after the host refreshes, the old address can take a moment to free up
+  p.on('error',e=>{if(e.type==='peer-unavailable'){up=null;busy=false}
+   else if(e.type==='unavailable-id'&&n<15&&!over){p.destroy();setTimeout(()=>over||open(n+1),2000)}
+   else if(!opened)stop(e)})};
+ try{open(0)}catch(e){stop(e)}
+ setTimeout(()=>stop(new Error('timeout')),40000)})};
+{
+const $=i=>document.getElementById(i),panel=$('panel'),board=$('board');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+// ---- colour: hue by angle, pale centre to dark edge, in OKLCH
+const H=720,R=160,lab=new Float32Array(H*R*3),rgb=new Uint8Array(H*R*3);
+const lin=(L,a,b)=>{const l=(L+.3963377774*a+.2158037573*b)**3,m=(L-.1055613458*a-.0638541728*b)**3,s=(L-.0894841775*a-1.291485548*b)**3;
+ return[4.0767416621*l-3.3077115913*m+.2309699292*s,-1.2684380046*l+2.6097574011*m-.3413193965*s,-.0041960863*l-.7034186147*m+1.707614701*s]};
+const gam=v=>Math.round(255*(v<=.0031308?12.92*Math.max(v,0):1.055*Math.min(v,1)**(1/2.4)-.055));
+for(let h=0;h<H;h++)for(let r=0;r<R;r++){
+ const t=r/(R-1),L=.97-.65*t**1.3,A=h/H*2*Math.PI,ca=Math.cos(A),sa=Math.sin(A);
+ let lo=0,hi=.33*Math.min(1,t*2.2);
+ for(let k=0;k<9;k++){const c=(lo+hi)/2;lin(L,c*ca,c*sa).every(v=>v>-.001&&v<1.001)?lo=c:hi=c}
+ const i=(h*R+r)*3,c=lin(L,lo*ca,lo*sa);lab.set([L,lo*ca,lo*sa],i);rgb.set(c.map(gam),i)}
+const idx=p=>((Math.round(p.a/360*H)%H+H)%H*R+Math.round(p.r*(R-1)))*3;
+const css=p=>{const i=idx(p);return`rgb(${rgb[i]},${rgb[i+1]},${rgb[i+2]})`};
+const gap=(i,j)=>Math.hypot(lab[i]-lab[j],lab[i+1]-lab[j+1],lab[i+2]-lab[j+2]);
+const pts=d=>d<.03?5:d<.09?3:d<.16?1:0;
+// ---- honeycomb: rings step from pale to dark, going round changes the hue
+const RINGS=13,Z=2.117,W=Z*Math.sqrt(3),CELLS=[];
+for(let y=-RINGS;y<=RINGS;y++)for(let q=-RINGS;q<=RINGS;q++){const k=Math.max(Math.abs(q),Math.abs(y),Math.abs(q+y));if(k>RINGS)continue;
+ const X=W*(q+y/2),Y=1.5*Z*y;CELLS.push({c:CELLS.length,a:(Math.atan2(Y,X)*180/Math.PI+360)%360,r:k/RINGS,x:50+X,y:50+Y})}
+const xy=p=>[p.x,p.y];
+const best=f=>CELLS.reduce((m,c)=>f(c)<f(m)?c:m);
+const at=(x,y)=>best(c=>Math.hypot(c.x-x,c.y-y));
+$('cells').innerHTML=CELLS.map(c=>`<polygon points="${[0,1,2,3,4,5].map(i=>{const t=(i*60-90)*Math.PI/180;return(c.x+Z*.95*Math.cos(t)).toFixed(2)+','+(c.y+Z*.95*Math.sin(t)).toFixed(2)}).join(' ')}" fill="${css(c)}"/>`).join('');
+const zones=t=>[...$('cells').children].forEach((e,i)=>{e.style.transform=t?`scale(${{5:1,3:.84,1:.6,0:.24}[pts(gap(idx(CELLS[i]),idx(t)))]})`:''});
+// ---- game
+// solo clues: [words, hue angle, depth 0 pale to 1 dark]
+const CLUES=[["Flamingo at breakfast",5,.32],["Forgotten swimming pool",190,.38],["Grandad's leather armchair",48,.76],["Lemon with ambitions",102,.15],["Midnight, no moon",272,.93],["Haunted lavender field",305,.42],["Wet cricket pitch",142,.55],["Emergency exit door",150,.62],["Expensive salmon",35,.36],["Bruise, day two",310,.74],["Cloudless ski holiday",240,.33],["Traffic cone",50,.42],["Overripe cherry",18,.8],["Mustard on trousers",88,.36],["Olive in brine",112,.6],["Peacock showing off",215,.62],["Dentist's mouthwash",178,.2],["Bubblegum under desk",352,.33],["Old brick chimney",35,.66],["Mushy peas",128,.34],["School uniform jumper",264,.78],["Posh aubergine",325,.88],["Post box",28,.56],["Baby's first blanket",235,.14]];
+const BAN=/\b(red|orange|yellow|green|blue|purple|pink|brown|black|white|gr[ae]y|teal|cyan|magenta|violet|indigo|turquoise|maroon|navy|beige|crimson|scarlet|lilac|mauve|colou?r)(s|ish|y)?\b/i;
+// play styles: prompts only, scoring never changes. quiet = nothing to type
+// [id, name, start page line, for the describer, for the guessers, hue, quiet]
+const MODES=[
+["classic","Classic","Three words, no colour names.","Describe it in up to three words. No colour names, no pointing at things in the room.","Work out the colour from the words.",190,0],
+["eyes","Eye contact","No words. Read it in their eyes.","Say nothing. Think hard about your colour and look each guesser in the eye while they choose.","Look at NAME for ten seconds, then trust your gut.",265,1],
+["sound","Make a noise","One sound is the whole clue.","Make one sound that feels like your colour. Hum, growl, squeak, anything except words.","Listen to NAME. What colour was that noise?",50,1],
+["pose","Strike a pose","Be the colour. Hold still.","Become your colour in one frozen pose. No pointing and no props.","Study NAME’s pose. What colour are they being?",330,1],
+["taste","Taste test","Food and drink clues only.","Your clue has to be something you can eat or drink, in up to three words.","The clue is edible. Picture it on a plate.",28,0],
+["family","Inside joke","Only your group would get it.","Use a memory, a person or a joke that only this group knows, in up to three words.","Think about what this means to NAME, not to everyone else.",145,0],
+["drama","Breaking news","Deliver it like a disaster.","Write up to three words, then read them aloud like the most shocking news of the year.","Ignore the acting. Or don’t.",10,0],
+["places","Wish you were here","Clues from places you’ve been.","Name a place, or something you saw there, in up to three words.","Picture where NAME is taking you.",225,0],
+["mix","Lucky dip","A surprise style every turn.","","",95,0]
+].map(([id,name,line,tell,ask,a,quiet])=>({id,name,line,tell,ask,a,quiet:!!quiet}));
+const mode=id=>MODES.find(m=>m.id===id)||MODES[0];
+const styleFor=(id,turn,seed)=>id==='mix'?MODES[(seed+turn*3)%(MODES.length-1)].id:mode(id).id;
+const ask=n=>esc(mode(S.cur).ask.replace('NAME',()=>n));
+const badge=(m,t)=>`<div class="style"><i style="background:${css({a:m.a,r:.48})}"></i><span><b>${m.name}</b><br>${t}</span></div>`;
+let S={v:'start',names:['',''],laps:1,mode:'classic'},err='',sure=false,drag=false;
+try{const n=JSON.parse(localStorage.getItem('rt-names'));if(Array.isArray(n)&&n.length>1)S.names=n.slice(0,8).map(String)}catch{}
+const target=()=>CELLS[Math.floor(Math.random()*CELLS.length)];
+const guessers=()=>S.solo?[0]:S.pl.map((_,i)=>i).filter(i=>i!==S.d);
+const who=()=>S.online?S.me:guessers()[S.g];
+const newTurn=()=>{S.guesses=[];S.g=0;S.cur=S.solo?'classic':styleFor(S.mode,S.turn,S.seed);S.pin=null;S.bet=1;S.clue='';S.swapped=false;
+ if(S.solo){const c=CLUES[S.deck[S.turn]];S.clue=c[0];const j=idx({a:c[1],r:c[2]**(1/1.3)});S.t=best(x=>gap(idx(x),j));S.v='guess'}
+ else{S.d=S.turn%S.pl.length;S.t=target();S.v='passD'}};
+const start=solo=>{S.solo=solo;S.turn=0;S.seed=Math.floor(Math.random()*8);
+ if(solo){S.pl=['You'];S.deck=CLUES.map((_,i)=>i).sort(()=>Math.random()-.5).slice(0,8);S.total=8}
+ else{S.pl=S.names.map((n,i)=>n.trim()||'Player '+(i+1));S.total=S.pl.length*S.laps;try{localStorage.setItem('rt-names',JSON.stringify(S.names))}catch{}}
+ S.sc=S.pl.map(()=>0);newTurn()};
+const lock=()=>{const p=pts(gap(idx(S.pin),idx(S.t)));
+ S.guesses.push({i:who(),p:S.pin,bet:S.bet,s:p?p*S.bet:S.bet>1?-2:0});S.pin=null;S.bet=1;S.g++;
+ if(S.g<guessers().length)S.v='passG';
+ else{S.guesses.forEach(g=>S.sc[g.i]+=g.s);
+  if(!S.solo){S.dp=Math.max(0,Math.round(S.guesses.reduce((a,g)=>a+g.s,0)/S.guesses.length));S.sc[S.d]+=S.dp}
+  S.v='reveal'}};
+// ---- online: the host's page runs the game; everyone shares state through room presence
+const uid=()=>Math.random().toString(36).slice(2,10);
+let N={name:'',code:'',id:uid(),host:false,G:null,m:null,room:null},busy=false,shown='',sent='',rev=0,tries=0,offs=[];
+try{N.name=localStorage.getItem('rt-nick')||''}catch{}
+const tag=location.hash.match(/^#room-([a-z]{4})$/i);if(tag)N.code=tag[1].toUpperCase();
+const note=t=>{$('net').textContent=t;$('net').hidden=!t};
+const keep=()=>{try{sessionStorage.setItem('rt-net',JSON.stringify({name:N.name,code:N.code,id:N.id,host:N.host,G:N.G,m:N.m,rev,at:Date.now()}))}catch{}};
+const cell=c=>Number.isInteger(c)&&c>=0&&c<CELLS.length;
+const name=n=>typeof n==='string'&&n.trim()?n.trim().slice(0,16):'Player';
+const fair=c=>typeof c==='string'&&c.trim()&&c.length<=48&&c.split(' ').length<=3&&!BAN.test(c);
+const quiet=p=>p?.catch?.(()=>{});
+const hostTurn=n=>{const G=N.G;if(!G.pl.length)return;G.turn=n;G.in=[];G.gs=null;G.clue='';G.t=null;G.dp=0;
+ if(n>=G.total)G.v='end';else{G.v='describe';G.cur=styleFor(G.mode,n,G.seed);G.d=n%G.pl.length;G.q=G.game+'-'+n}
+ hostStep()};
+const hostStep=force=>{const G=N.G;if(!N.host||!G||!N.room)return;
+ const at={};for(const p of N.room.peers()){const x=p.presence;if(typeof x?.id==='string'&&x.id.length<=12)at[x.id]={id:x.id,n:name(x.n),m:x.m}}
+ at[N.id]={id:N.id,n:name(N.name),m:N.m};
+ const move=i=>{const m=at[G.pl[i].id]?.m;return m&&m.q===G.q?m:null};
+ if(G.v==='lobby'){const old=G.pl.filter(p=>at[p.id]).map(p=>p.id);
+  G.pl=[...new Set([N.id,...old,...Object.keys(at)])].slice(0,8).map(id=>({id,n:at[id].n}))}
+ if(G.v==='describe'){const m=move(G.d);if(m&&fair(m.clue)&&cell(m.t)){G.clue=m.clue;G.t=m.t;G.v='guess'}}
+ if(G.v==='guess'){const gs=[];G.pl.forEach((_,i)=>{const m=i!==G.d&&move(i);if(m&&cell(m.c)){const b=m.b===2?2:1,p=pts(gap(idx(CELLS[m.c]),idx(CELLS[G.t])));gs.push({i,c:m.c,bet:b,s:p?p*b:b>1?-2:0})}});
+  G.in=gs.map(g=>g.i);
+  if(force||gs.length===G.pl.length-1){G.gs=gs;gs.forEach(g=>G.sc[g.i]+=g.s);G.dp=gs.length?Math.max(0,Math.round(gs.reduce((a,g)=>a+g.s,0)/gs.length)):0;G.sc[G.d]+=G.dp;G.v='reveal'}}
+ const j=JSON.stringify(G);if(j!==sent){sent=j;quiet(N.room.presence({h:{...JSON.parse(j),rev:++rev}}))}
+ keep();sync()};
+const send=m=>{N.m={q:N.G.q,...m};quiet(N.room.presence({m:N.m}));keep();N.host?hostStep():sync()};
+const sync=()=>{const G=N.G;if(!S.online||!G)return;
+ S.me=G.pl.findIndex(p=>p.id===N.id);S.pl=G.pl.map(p=>name(p.n));S.sc=G.sc;S.d=G.d;S.turn=G.turn;S.total=G.total;S.laps=G.laps;S.dp=G.dp;S.mode=mode(G.mode).id;S.cur=mode(G.cur).id;
+ if(S.q!==G.q){S.q=G.q;S.pin=null;S.bet=1;S.swapped=false;S.clue='';S.t=target()}
+ const done=N.m?.q===G.q;
+ let v=G.v;if(v==='describe')v=S.me===G.d&&!done?'describe':'wait';else if(v==='guess')v=S.me>=0&&S.me!==G.d&&!done?'guess':'wait';
+ if(v!=='describe'&&G.clue)S.clue=G.clue;
+ if(v==='reveal'){S.t=CELLS[G.t];S.guesses=G.gs.map(g=>({...g,p:CELLS[g.c]}))}
+ const k=JSON.stringify(['describe','guess'].includes(v)?[v,G.q]:[v,G.q,G.v,G.in,S.pl,S.me,G.laps,G.mode]);
+ if(k===shown)return;const nu=v!==S.v||!shown;shown=k;S.v=v;drag=false;render(nu)};
+// guests accept a host's state only when its shape is right
+const okG=h=>h&&['lobby','describe','guess','reveal','end','closed'].includes(h.v)&&Array.isArray(h.pl)&&h.pl.length<=8&&h.pl.every(p=>p&&typeof p.id==='string')&&Array.isArray(h.in)&&Array.isArray(h.sc)&&h.sc.every(Number.isFinite)&&[h.turn,h.total,h.laps,h.dp,h.rev].every(Number.isFinite)&&typeof h.clue==='string'&&
+ (['lobby','closed'].includes(h.v)||h.pl[h.d]&&h.sc.length===h.pl.length)&&(h.v!=='reveal'||cell(h.t)&&Array.isArray(h.gs)&&h.gs.every(g=>g&&h.pl[g.i]&&cell(g.c)&&Number.isFinite(g.s)));
+const hear=()=>{if(!N.room||!S.online)return;if(N.host)return hostStep();
+ const h=N.room.peers().map(p=>p.presence?.h).filter(okG).sort((a,b)=>b.rev-a.rev)[0];
+ if(!h)return N.G&&note('The host has dropped out. Waiting for them to come back.');
+ note('');if(h.v==='closed'){leave();S.v='online';err='The host closed the room.';return render(true)}
+ N.G=h;keep();sync()};
+const leave=()=>{const m=N.room;offs.forEach(f=>f());offs=[];
+ if(m){if(N.host)quiet(m.presence({h:{...N.G,v:'closed',rev:++rev}}));setTimeout(()=>quiet(m.leave()),400)}
+ N={...N,room:null,host:false,G:null,m:null,id:uid()};S={v:'start',names:S.names,laps:1,mode:S.mode};shown=sent='';tries++;note('');
+ try{sessionStorage.removeItem('rt-net')}catch{}
+ if(/^#room-/.test(location.hash))try{history.replaceState(null,'',location.pathname+location.search)}catch{}};
+const connect=async(host,back)=>{const my=++tries;
+ if(!back){N.name=N.name.trim();N.code=N.code.trim().toUpperCase();
+  if(!N.name){err='Add your name first.';return}
+  if(!host&&!/^[A-Z]{4}$/.test(N.code)){err='Room codes are four letters.';return}
+  if(host)N.code=[1,2,3,4].map(()=>'BCDFGHJKMPRTVWXY'[Math.floor(Math.random()*16)]).join('');
+  try{localStorage.setItem('rt-nick',N.name)}catch{}}
+ busy=true;let m=null;
+ const fail=t=>{if(my!==tries)return;busy=false;if(S.online)leave();err=t;S.v='online';render(true)};
+ try{if(!window.Peer)return fail('Couldn’t load the online part. Check your internet connection and refresh.');
+  m=await rooms.join(N.code.toLowerCase(),host);if(my!==tries){quiet(m.leave());return}
+ }catch{return fail('Couldn’t reach the room. Try again in a moment.')}
+ if(my!==tries){quiet(m.leave());return}
+ busy=false;N.room=m;N.host=host;S={v:'wait',mode:S.mode,names:S.names,laps:S.laps||1,online:true,solo:false,pl:[],me:-1,sc:[]};shown='';sent='';
+ if(host&&!N.G)N.G={v:'lobby',mode:S.mode,cur:'classic',seed:0,pl:[],sc:[],in:[],laps:1,turn:0,total:0,dp:0,d:0,q:'',clue:'',t:null,gs:null};
+ quiet(m.presence({id:N.id,n:N.name,m:N.m}));
+ try{location.hash='room-'+N.code.toLowerCase()}catch{}
+ render(true);
+ const lost=()=>note('Connection lost. Leave the room and join again.');
+ offs=[m.onPeers(hear,lost),m.onConnection(c=>{if(c)note('');else setTimeout(()=>{if(N.room===m&&!m.connected())note('Reconnecting…')},2500)},lost)];
+ hear();
+ if(!host)setTimeout(()=>{if(my===tries&&N.room===m&&!N.G)fail('No open room with that code. Check it with the host.')},back?20000:9000)};
+const resume=()=>{try{const d=JSON.parse(sessionStorage.getItem('rt-net'));
+ if(!d||Date.now()-d.at>108e5||!/^[A-Z]{4}$/.test(d.code))return false;
+ Object.assign(N,{name:d.name,code:d.code,id:d.id,G:d.host?d.G:null,m:d.m});rev=d.rev||0;S.v='online';connect(!!d.host,true);return true}catch{return false}};
+const sign=n=>n>0?'+'+n:n;
+const views={
+start:()=>`<h2 tabindex="-1">How do you want to play?</h2><p>Pick a style for giving clues. The board and the scoring stay the same.</p>
+<div class="modes">${MODES.map((m,i)=>`<button data-do="mode" data-i="${i}"><i style="background:${css({a:m.a,r:.48})}"></i><span>${m.name}<small>${m.line}</small></span></button>`).join('')}</div>
+<div class="row"><button class="go" data-do="online">Join a room</button><button data-do="solo">Play solo</button></div>`,
+setup:()=>`<h2 tabindex="-1">Describe a colour without naming it</h2>
+<p>One player gets a secret shade and gives a clue. Everyone else pins the honeycomb and bets on their nerve.</p>
+${badge(mode(S.mode),mode(S.mode).line)}
+<div class="names">${S.names.map((n,i)=>`<div><input type="text" id="n${i}" data-n="${i}" maxlength="16" autocomplete="off" aria-label="Player ${i+1} name" placeholder="Player ${i+1}" value="${esc(n)}">${S.names.length>2?`<button class="x" data-do="drop" data-i="${i}" aria-label="Remove player ${i+1}">×</button>`:''}</div>`).join('')}</div>
+<div class="row pick">${S.names.length<8?'<button data-do="add">Add player</button>':''}<span>Turns each</span>${[1,2,3].map(n=>`<button data-do="laps" data-i="${n}" aria-pressed="${S.laps===n}">${n}</button>`).join('')}</div>
+<div class="row"><button class="go" data-do="start">Start on this screen</button><button data-do="online">Play online</button><button data-do="home">Change style</button></div>`,
+online:()=>`<h2 tabindex="-1">Everyone on their own phone</h2>
+<p>One person creates a room and shares the code. Everyone else opens this page and joins.</p>
+<input type="text" id="nick" maxlength="16" autocomplete="off" aria-label="Your name" placeholder="Your name" value="${esc(N.name)}">
+<button class="go" data-do="host" ${busy?'disabled':''}>Create a room</button>
+<div class="row"><input type="text" id="code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Room code" placeholder="Code" value="${esc(N.code)}"><button data-do="join" ${busy?'disabled':''}>Join room</button></div>
+<p class="err" role="alert">${busy?'Connecting…':esc(err)}</p>
+<p class="small">No accounts needed. Names, clues and guesses go between the players’ devices.</p><button data-do="home">Back</button>`,
+lobby:()=>`<h2 tabindex="-1">Room code</h2><p class="code">${esc(N.code)}</p><button data-do="copy" id="copy">Copy invite link</button>
+<ol>${S.pl.map((n,i)=>`<li><i style="background:${css({a:i*47+190,r:.48})}"></i><span>${esc(n)}${i===S.me?' (you)':''}</span><b></b></li>`).join('')}</ol>
+${N.host?`<label class="row">Style <select id="mode">${MODES.map(m=>`<option value="${m.id}" ${m.id===S.mode?'selected':''}>${m.name}</option>`).join('')}</select></label><p class="small">${mode(S.mode).line}</p>`:badge(mode(S.mode),mode(S.mode).line)}
+${N.host?`<div class="row pick"><span>Turns each</span>${[1,2,3].map(n=>`<button data-do="laps" data-i="${n}" aria-pressed="${S.laps===n}">${n}</button>`).join('')}</div><button class="go" data-do="begin" ${S.pl.length<2?'disabled':''}>${S.pl.length<2?'Waiting for players':'Start game'}</button>`:`<p>${S.me<0?'This room is full, but you can watch.':'Waiting for the host to start.'}</p>`}`,
+wait:()=>{const G=N.G;if(!G)return'<h2 tabindex="-1">Looking for the room</h2>';const g=G.v==='guess',me=S.me===G.d;
+ return`<h2 tabindex="-1">${g?`“${esc(G.clue)}”`:`${esc(S.pl[S.d])} is getting a clue ready`}</h2>
+${badge(mode(S.cur),g?me?mode(S.cur).tell:ask(S.pl[S.d]):mode(S.cur).line)}
+${S.me<0?'<p>You’re watching. You can play when the next game starts.</p>':''}${g?`<ol>${S.pl.map((n,i)=>i===G.d?'':`<li><i style="background:${css({a:i*47+190,r:.48})}"></i><span>${esc(n)}</span><b>${G.in.includes(i)?'Locked in':'Thinking'}</b></li>`).join('')}</ol>`:'<p>You’ll get the honeycomb as soon as the clue arrives.</p>'}
+${N.host?`<button data-do="skip">${g?'Move on without them':'Skip this turn'}</button>`:''}`},
+passD:()=>`<h2 tabindex="-1">Pass to ${esc(S.pl[S.d])}</h2><p>You're describing. Make sure nobody else can see the screen.</p><button class="go" data-do="see">Show my colour</button>`,
+describe:()=>`<h2 tabindex="-1">Your secret colour</h2><div class="sw" style="background:${css(S.t)}"></div>
+${badge(mode(S.cur),mode(S.cur).tell)}
+${mode(S.cur).quiet?'':`<input type="text" id="clue" maxlength="48" autocomplete="off" aria-label="Your clue" placeholder="Three words at most" value="${esc(S.clue)}"><p class="err" role="alert">${esc(err)}</p>`}
+<div class="row"><button class="go" data-do="clue">${mode(S.cur).quiet?'I’m ready':'Give clue'}</button><button data-do="swap" ${S.swapped?'disabled':''}>Swap colour once</button></div>`,
+passG:()=>`<h2 tabindex="-1">Pass to ${esc(S.pl[who()])}</h2><p>Your turn to guess. Earlier pins stay hidden.</p><button class="go" data-do="ready">I'm ready</button>`,
+guess:()=>`<p class="small">${S.solo?`Clue ${S.turn+1} of ${S.total}, score ${S.sc[0]}`:esc(S.pl[who()])+' is guessing'}</p><h2 tabindex="-1">“${esc(S.clue)}”</h2>
+${S.solo?'':badge(mode(S.cur),ask(S.pl[S.d]))}
+<p>Tap or drag across the honeycomb to choose a hexagon. Arrow keys work too.</p>
+<div class="row"><div class="sw mini" id="pick" style="background:${S.pin?css(S.pin):'var(--soft)'}"></div><span>Your pick</span></div>
+<div class="row pick"><button data-do="bet" data-i="1" aria-pressed="${S.bet===1}">Hunch</button><button data-do="bet" data-i="2" aria-pressed="${S.bet===2}">Certain</button></div>
+<p class="small">${S.bet===2?'Certain doubles your points, but a total miss costs you 2.':'A hunch scores 5, 3 or 1 by closeness. A miss costs nothing.'}</p>
+<button class="go" id="lock" data-do="lock" ${S.pin?'':'disabled'}>Lock it in</button>`,
+reveal:()=>`<p class="clue">“${esc(S.clue)}”</p><h2 tabindex="-1">${S.guesses.some(g=>g.s>=5)?'Someone gets it':S.guesses.some(g=>g.s>0)?'Close enough to count':'Not even roughly'}</h2>
+<ol><li><i style="background:${css(S.t)}"></i><span>The real colour${S.solo?'':', described by '+esc(S.pl[S.d])}</span><b>${S.solo?'':sign(S.dp)}</b></li>${S.guesses.map(g=>`<li><i style="background:${css(g.p)}"></i><span>${esc(S.pl[g.i])}${g.bet>1?', certain':', hunch'}</span><b>${sign(g.s)}</b></li>`).join('')}</ol>
+<p class="small">The bigger a hexagon stays, the closer it looks to the real colour: 5 for a near-perfect match, then 3, 1 and 0.${S.solo?'':' The describer earns the average guess.'}</p>
+${S.online&&!N.host?'<p>Waiting for the host to carry on.</p>':`<button class="go" data-do="next">${S.turn+1<S.total?'Next colour':'Final scores'}</button>`}`,
+end:()=>{const o=S.pl.map((n,i)=>[n,S.sc[i]]).sort((a,b)=>b[1]-a[1]),w=o.filter(x=>x[1]===o[0][1]);
+ return`<h2 tabindex="-1">${S.solo?`You scored ${S.sc[0]} of 80`:w.length>1?'It’s a tie':esc(o[0][0])+' wins'}</h2>${S.solo?'<p>Eighty needs every clue spot on, and certain every time.</p>':`<ol>${o.map(([n,s],i)=>`<li><i style="background:${css({a:i*47+190,r:.48})}"></i><span>${esc(n)}</span><b>${s}</b></li>`).join('')}</ol>`}
+<div class="row">${S.online&&!N.host?'<p>The host can start another game.</p>':`<button class="go" data-do="again">Play again</button>`}${S.online||S.solo?'':'<button data-do="players">Change players</button>'}<button data-do="home">${S.online?'Leave room':'Change style'}</button></div>`}
+};
+const pin=(p,l)=>{const[x,y]=xy(p);return`<g><circle cx="${x}" cy="${y}" r="2.5" fill="#161616" stroke="#fff" stroke-width=".7"/><text x="${x}" y="${y}" fill="#fff">${esc(l)}</text></g>`};
+const initial=i=>S.solo?'':[...S.pl[i]][0].toUpperCase();
+const pins=()=>{let h='';
+ if(S.v==='guess'&&S.pin){h=pin(S.pin,initial(who()));if(drag){const[x,y]=xy(S.pin);h+=`<circle cx="${x}" cy="${y<26?y+17:y-17}" r="8" fill="${css(S.pin)}" stroke="#161616" stroke-width="2.2"/><circle cx="${x}" cy="${y<26?y+17:y-17}" r="8" fill="none" stroke="#fff" stroke-width="1.1"/>`}}
+ if(S.v==='reveal'||S.v==='describe'){const[x,y]=xy(S.t);if(S.v==='reveal')h=S.guesses.map(g=>pin(g.p,initial(g.i))).join('');
+  h+=`<circle cx="${x}" cy="${y}" r="2.1" fill="${css(S.t)}" stroke="#161616" stroke-width="1.7"/><circle cx="${x}" cy="${y}" r="2.1" fill="none" stroke="#fff" stroke-width=".7"/>`}
+ $('pins').innerHTML=h};
+const render=focus=>{document.querySelector('main').classList.toggle('home',S.v==='start');panel.innerHTML=views[S.v]();pins();zones(S.v==='reveal'?S.t:null);
+ board.classList.toggle('live',S.v==='guess');board.tabIndex=S.v==='guess'?0:-1;
+ board.style.touchAction=S.v==='guess'?'none':'auto';
+ $('quit').hidden=['start','setup','end','online'].includes(S.v);$('quit').textContent=S.online?'Leave room':'Quit game';sure=false;
+ if(focus)panel.querySelector('h2').focus({preventScroll:true})};
+const act={
+ add(){S.names.push('')},drop(i){S.names.splice(i,1)},laps(i){S.laps=i;if(S.online){N.G.laps=i;hostStep()}},start(){start(false)},solo(){start(true)},
+ see(){S.v='describe'},swap(){S.t=target();S.swapped=true},
+ clue(){const q=mode(S.cur).quiet,c=(q?mode(S.cur).name:S.clue).trim().replace(/\s+/g,' ');
+  err=!c?'Write a clue first.':c.split(' ').length>3?'That’s more than three words.':BAN.test(c)?'No colour names allowed.':'';
+  if(!err){S.clue=c;if(S.online)send({clue:c,t:S.t.c});else S.v='passG'}},
+ ready(){S.v='guess'},bet(i){S.bet=i},lock(){if(!S.pin)return;if(S.online)send({c:S.pin.c,b:S.bet});else lock()},
+ next(){if(S.online)return hostTurn(N.G.turn+1);S.turn++;S.turn<S.total?newTurn():S.v='end'},again(){if(S.online){N.G.v='lobby';return hostStep()}start(S.solo)},home(){if(S.online)leave();S.v='start'},players(){S.v='setup'},mode(i){S.mode=MODES[i].id;S.v='setup'},
+ online(){S.v='online'},host(){connect(true)},join(){connect(false)},
+ copy(){const u=location.href.split('#')[0]+'#room-'+N.code.toLowerCase();Promise.resolve(navigator.clipboard?.writeText(u)).then(()=>{if($('copy'))$('copy').textContent=navigator.clipboard?'Link copied':'Copy the address bar'},()=>{if($('copy'))$('copy').textContent='Copy the address bar'})},
+ begin(){const G=N.G;if(G.pl.length<2)return;G.sc=G.pl.map(()=>0);G.total=G.pl.length*G.laps;G.game=uid();G.seed=Math.floor(Math.random()*8);hostTurn(0)},
+ skip(){const G=N.G;if(G.v==='describe')hostTurn(G.turn+1);else if(G.v==='guess')hostStep(true)}};
+panel.addEventListener('click',e=>{const b=e.target.closest('[data-do]');if(!b)return;const v=S.v,k=b.dataset.do;err='';const was=shown;act[k](+b.dataset.i);if(shown===was||!S.online)render(v!==S.v);
+ if(v===S.v){const f=k==='add'?$('n'+(S.names.length-1)):k==='clue'?$('clue'):panel.querySelector(`[data-do="${k}"][data-i="${b.dataset.i}"]`);f?.focus()}});
+panel.addEventListener('input',e=>{if(e.target.id==='clue')S.clue=e.target.value;else if(e.target.id==='nick')N.name=e.target.value;else if(e.target.id==='code')N.code=e.target.value;else if(e.target.dataset.n)S.names[+e.target.dataset.n]=e.target.value});
+panel.addEventListener('change',e=>{if(e.target.id==='mode'&&N.host&&N.G){N.G.mode=mode(e.target.value).id;hostStep();$('mode')?.focus()}});
+panel.addEventListener('keydown',e=>{const k={clue:'clue',code:'join'}[e.target.id];if(e.key==='Enter'&&k)panel.querySelector(`[data-do=${k}]`).click()});
+$('quit').onclick=()=>{if(sure){act.home();render(true)}else{sure=true;$('quit').textContent=S.online?'Tap again to leave':'Tap again to quit'}};
+const put=p=>{S.pin=p;pins();$('lock').disabled=false;$('pick').style.background=css(p)};
+const move=e=>{const b=board.getBoundingClientRect();put(at((e.clientX-b.left)/b.width*100,(e.clientY-b.top)/b.height*100))};
+board.addEventListener('pointerdown',e=>{if(S.v!=='guess')return;drag=true;try{board.setPointerCapture(e.pointerId)}catch{}move(e)});
+board.addEventListener('pointermove',e=>{if(drag&&S.v==='guess')move(e)});
+for(const n of['pointerup','pointercancel'])board.addEventListener(n,()=>{if(drag){drag=false;pins()}});
+board.addEventListener('keydown',e=>{const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(!d||S.v!=='guess')return;e.preventDefault();
+ const[x,y]=S.pin?xy(S.pin):[50,50];put(at(x+d[0]*W,y+d[1]*Z*1.5+.01))});
+if(!resume()&&tag)S.v='online';render();
+}
+</script>
+</body>
+</html>
